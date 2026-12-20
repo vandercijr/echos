@@ -132,21 +132,20 @@ export class NetworkedLoop {
   }
 
   private detectSounds(newPos: Vec2, newVel: Vec2): void {
-    const prevSpeed = length(this.prevBallVel);
     const velChange = length(sub(newVel, this.prevBallVel));
 
-    if (velChange < 1.0 || prevSpeed < 0.5) return;
+    if (velChange < 0.5) return;
 
     const listener = this.players.find(p => p.id === this.controlledPlayerId);
     const listenerX = listener?.position.x ?? 0;
     const pan = Math.max(-1, Math.min(1, (newPos.x - listenerX) / ARENA_RADIUS));
 
     const distFromCenter = length(newPos);
-    const nearWall = distFromCenter > ARENA_RADIUS * 0.75;
+    const nearWall = distFromCenter > ARENA_RADIUS * 0.7;
 
     let nearPlayer = false;
     for (const p of this.players) {
-      if (distance(p.position, newPos) < 1.5) {
+      if (distance(p.position, newPos) < 2.0) {
         nearPlayer = true;
         break;
       }
@@ -155,6 +154,8 @@ export class NetworkedLoop {
     if (nearWall) {
       this.audio.play('wallHit', pan);
     } else if (nearPlayer) {
+      this.audio.play('ballBounce', pan);
+    } else if (velChange > 2.0) {
       this.audio.play('ballBounce', pan);
     }
   }
