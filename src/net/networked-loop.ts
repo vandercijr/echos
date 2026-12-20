@@ -127,10 +127,21 @@ export class NetworkedLoop {
     if (msg.sounds) {
       const listener = this.players.find(p => p.id === this.controlledPlayerId);
       const lx = listener?.position.x ?? 0;
+      const now = performance.now() / 1000;
 
       for (const s of msg.sounds) {
         const pan = Math.max(-1, Math.min(1, (s.x - lx) / ARENA_RADIUS));
         this.audio.play(s.cue as SoundCueName, pan);
+
+        if (s.cue === 'wallHit') {
+          this.ripples.push({
+            position: vec2(s.x, s.y),
+            startTime: now,
+            duration: 0.5,
+            maxRadius: 2.0,
+            color: '#5a5aff',
+          });
+        }
       }
     }
   }

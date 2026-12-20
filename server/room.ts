@@ -277,9 +277,25 @@ export class Room {
         const pen = minDist - d;
         this.ball.x += nx * pen;
         this.ball.y += ny * pen;
-        const dn = 2 * dot(this.ball.vx, this.ball.vy, nx, ny);
-        this.ball.vx = (this.ball.vx - dn * nx) * BALL_RESTITUTION;
-        this.ball.vy = (this.ball.vy - dn * ny) * BALL_RESTITUTION;
+
+        const plSpeed = Math.sqrt(pl.vx * pl.vx + pl.vy * pl.vy);
+        const pushDot = pl.vx * nx + pl.vy * ny;
+
+        if (plSpeed > 0.5 && pushDot > 0) {
+          const pushForce = 6.0;
+          this.ball.vx = nx * pushDot * pushForce / plSpeed;
+          this.ball.vy = ny * pushDot * pushForce / plSpeed;
+        } else {
+          const dn = 2 * dot(this.ball.vx, this.ball.vy, nx, ny);
+          this.ball.vx = (this.ball.vx - dn * nx) * BALL_RESTITUTION;
+          this.ball.vy = (this.ball.vy - dn * ny) * BALL_RESTITUTION;
+          const ballSpeed = Math.sqrt(this.ball.vx * this.ball.vx + this.ball.vy * this.ball.vy);
+          if (ballSpeed < 1.0) {
+            this.ball.vx = nx * 2.0;
+            this.ball.vy = ny * 2.0;
+          }
+        }
+
         this.ball.lastTeam = pl.team;
         this.pendingSounds.push({ cue: 'ballBounce', x: this.ball.x, y: this.ball.y });
       }
