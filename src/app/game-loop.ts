@@ -1,7 +1,7 @@
 import { GameState } from './game-state';
+import { EffectsController } from './effects-controller';
 import { InputManager } from '@/input/input-manager';
 import { AudioManager } from '@/audio/audio-manager';
-import { playSoundEvent, GameSoundEvent } from '@/audio/sound-events';
 import { CanvasRenderer } from '@/rendering/canvas-renderer';
 import { drawArena } from '@/rendering/arena-renderer';
 import { drawPlayers } from '@/rendering/player-renderer';
@@ -19,7 +19,6 @@ import { scale, vec2 } from '@/physics/vector';
 import { updateBotPlayers } from '@/ai/bot-controller';
 
 const KICKOFF_DELAY = 1.5;
-
 const FIXED_DT = 1 / 60;
 
 export class GameLoop {
@@ -27,22 +26,22 @@ export class GameLoop {
   private accumulator = 0;
   private lastTime = 0;
   private state: GameState;
-  private soundQueue: GameSoundEvent[] = [];
-  private goalFanfarePending = false;
+  private fx: EffectsController;
 
   constructor(
     state: GameState,
     private input: InputManager,
-    private audio: AudioManager,
+    audio: AudioManager,
     private renderer: CanvasRenderer,
   ) {
     this.state = state;
+    this.fx = new EffectsController(audio);
   }
 
   start(): void {
     this.running = true;
     this.lastTime = performance.now();
-    this.audio.play('matchStart');
+    this.fx.matchStart();
     requestAnimationFrame((t) => this.frame(t));
   }
 
@@ -64,13 +63,17 @@ export class GameLoop {
       }
 
       this.render(now / 1000);
-      this.flushSounds();
       this.input.consumeFrame();
     } catch (err) {
       console.error('[ECHOS] frame error:', err);
     }
 
     requestAnimationFrame((t) => this.frame(t));
+  }
+
+  private getListenerPos() {
+    const p = this.state.players.find((p) => p.id === this.state.controlledPlayerId);
+    return p?.position ?? vec2(0, 0);
   }
 
   private update(dt: number): void {
@@ -80,7 +83,7 @@ export class GameLoop {
         this.performKickoff();
       }
       this.state.match = tickClock(this.state.match, dt);
-      this.pruneEffects();
+      this.fx.prune();
       return;
     }
 
@@ -90,7 +93,7 @@ export class GameLoop {
     this.updateBall(dt);
     this.checkTotemCollisions();
     this.state.match = tickClock(this.state.match, dt);
-    this.pruneEffects();
+    this.fx.prune();
   }
 
   private handleSwitchPlayer(): void {
@@ -103,7 +106,7 @@ export class GameLoop {
     const currentIndex = teamPlayers.findIndex((p) => p.id === this.state.controlledPlayerId);
     const nextIndex = (currentIndex + 1) % teamPlayers.length;
     this.state.controlledPlayerId = teamPlayers[nextIndex].id;
-    this.emitSound({ type: 'possession', position: { ...teamPlayers[nextIndex].position } });
+    this.fx.playSound('possession', teamPlayers[nextIndex].position, this.getListenerPos());
   }
 
   private updateBotTeam(dt: number): void {
@@ -127,8 +130,7 @@ export class GameLoop {
       const result = resolveBallEdgeCollision(this.state.ball, edge);
       if (result.hit) {
         this.state.ball = { ...result.ball, touchedWall: true, lastTeamToTouch: this.state.ball.lastTeamToTouch };
-        this.emitSound({ type: 'wall_hit', position: { ...this.state.ball.position } });
-        this.addRipple(this.state.ball.position, '#5a5aff');
+        this.fx.wallHit(this.state.ball.position, this.getListenerPos());
       }
     }
 
@@ -144,7 +146,7 @@ export class GameLoop {
           touchedWall: this.state.ball.touchedWall,
           lastTeamToTouch: player.team,
         };
-        this.emitSound({ type: 'ball_bounce', position: { ...player.position } });
+        this.fx.ballBounce(player.position, this.getListenerPos());
       }
     }
   }
@@ -160,27 +162,7 @@ export class GameLoop {
         const goal = evaluateGoal(this.state.ball, team);
         if (goal) {
           this.state.match.score = applyGoal(this.state.match.score, goal);
-
-          const scoringColor = goal.scoringTeam === 'home' ? '#00e5ff' : '#ffab00';
-          const now = performance.now() / 1000;
-
-          this.state.totemGlows.push({
-            team,
-            startTime: now,
-            duration: 1.5,
-            color: scoringColor,
-          });
-
-          this.state.scoreFlash = {
-            team: goal.scoringTeam,
-            startTime: now,
-            duration: 2.0,
-            points: goal.points,
-          };
-
-          this.addRipple(totem.position, scoringColor);
-          this.addRipple(totem.position, scoringColor);
-          this.goalFanfarePending = true;
+          this.fx.goal(goal.scoringTeam, goal.points, team, totem.position);
 
           this.state.ball = resetBall(this.state.ball);
           resetPlayersToStarting(this.state.players);
@@ -188,7 +170,7 @@ export class GameLoop {
           this.state.lastScoringTeam = goal.scoringTeam;
           return;
         } else {
-          this.emitSound({ type: 'totem_hit', position: { ...totem.position } });
+          this.fx.totemHit(totem.position, this.getListenerPos());
         }
         this.state.ball = resetBall(this.state.ball);
       }
@@ -204,55 +186,17 @@ export class GameLoop {
       Math.sin(angle) * speed,
       direction * Math.cos(angle) * speed,
     );
-    this.emitSound({ type: 'match_start' });
-  }
-
-  private emitSound(event: GameSoundEvent): void {
-    this.soundQueue.push(event);
-  }
-
-  private flushSounds(): void {
-    const listener = this.state.players.find((p) => p.id === this.state.controlledPlayerId);
-    const listenerPos = listener?.position ?? vec2(0, 0);
-
-    for (const event of this.soundQueue) {
-      playSoundEvent(this.audio, event, listenerPos);
-    }
-    this.soundQueue = [];
-
-    if (this.goalFanfarePending) {
-      this.audio.playGoalFanfare();
-      this.goalFanfarePending = false;
-    }
-  }
-
-  private addRipple(position: { x: number; y: number }, color: string): void {
-    this.state.ripples.push({
-      position: { ...position },
-      startTime: performance.now() / 1000,
-      duration: 0.5,
-      maxRadius: 2.0,
-      color,
-    });
-  }
-
-  private pruneEffects(): void {
-    const now = performance.now() / 1000;
-    this.state.ripples = this.state.ripples.filter((r) => now - r.startTime < r.duration);
-    this.state.totemGlows = this.state.totemGlows.filter((g) => now - g.startTime < g.duration);
-    if (this.state.scoreFlash && now - this.state.scoreFlash.startTime >= this.state.scoreFlash.duration) {
-      this.state.scoreFlash = null;
-    }
+    this.fx.matchStart();
   }
 
   private render(now: number): void {
     this.renderer.clear();
-    drawArena(this.renderer, this.state.arena, this.state.totemGlows, now);
-    drawRipples(this.renderer, this.state.ripples, now);
+    drawArena(this.renderer, this.state.arena, this.fx.totemGlows, now);
+    drawRipples(this.renderer, this.fx.ripples, now);
     drawPlayers(this.renderer, this.state.players, this.state.controlledPlayerId);
     drawBall(this.renderer, this.state.ball);
 
     const rect = this.renderer.context.canvas.getBoundingClientRect();
-    drawHud(this.renderer.context, this.state.match, rect.width, rect.height, this.state.scoreFlash, now);
+    drawHud(this.renderer.context, this.state.match, rect.width, rect.height, this.fx.scoreFlash, now);
   }
 }

@@ -1,5 +1,6 @@
 import { GameClient } from './client';
 import { ServerMsg, ServerStateMsg, ServerGoalMsg } from './protocol';
+import { EffectsController } from '@/app/effects-controller';
 import { CanvasRenderer } from '@/rendering/canvas-renderer';
 import { AudioManager } from '@/audio/audio-manager';
 import { drawArena } from '@/rendering/arena-renderer';
@@ -11,13 +12,10 @@ import { createArena } from '@/game/arena';
 import { createBall, Ball } from '@/game/ball';
 import { Player, PLAYER_RADIUS } from '@/game/player';
 import { MatchState } from '@/game/match';
-import { TeamId, TEAMS } from '@/game/teams';
+import { TeamId } from '@/game/teams';
 import { KeyboardControls } from '@/input/keyboard-controls';
 import { InputManager } from '@/input/input-manager';
 import { vec2 } from '@/physics/vector';
-import { TotemGlow, ScoreFlash } from '@/app/game-state';
-import { RippleEffect } from '@/rendering/effects-renderer';
-import { ARENA_RADIUS } from '@/game/arena';
 import { SoundCueName } from '@/audio/sound-config';
 
 export class NetworkedLoop {
@@ -27,17 +25,16 @@ export class NetworkedLoop {
   private players: Player[] = [];
   private match: MatchState = { phase: 'pre_match', period: 1, clock: 360, score: { home: 0, away: 0 } };
   private controlledPlayerId = 1;
-  private ripples: RippleEffect[] = [];
-  private totemGlows: TotemGlow[] = [];
-  private scoreFlash: ScoreFlash | null = null;
+  private fx: EffectsController;
   private input: InputManager;
 
   constructor(
     private client: GameClient,
-    private audio: AudioManager,
+    audio: AudioManager,
     private renderer: CanvasRenderer,
     keyboard: KeyboardControls,
   ) {
+    this.fx = new EffectsController(audio);
     this.input = new InputManager(keyboard);
 
     for (let i = 0; i < 6; i++) {
@@ -61,7 +58,7 @@ export class NetworkedLoop {
 
   start(): void {
     this.running = true;
-    this.audio.play('matchStart');
+    this.fx.matchStart();
     requestAnimationFrame((t) => this.frame(t));
   }
 
@@ -69,12 +66,17 @@ export class NetworkedLoop {
     this.running = false;
   }
 
+  private getListenerPos() {
+    const p = this.players.find(p => p.id === this.controlledPlayerId);
+    return p?.position ?? vec2(0, 0);
+  }
+
   private frame(_now: number): void {
     if (!this.running) return;
 
     try {
       this.sendInput();
-      this.pruneEffects();
+      this.fx.prune();
       this.render(_now / 1000);
       this.input.consumeFrame();
     } catch (err) {
@@ -125,60 +127,41 @@ export class NetworkedLoop {
     this.controlledPlayerId = msg.controlledId;
 
     if (msg.sounds) {
-      const listener = this.players.find(p => p.id === this.controlledPlayerId);
-      const lx = listener?.position.x ?? 0;
-      const now = performance.now() / 1000;
-
+      const listenerPos = this.getListenerPos();
       for (const s of msg.sounds) {
-        const pan = Math.max(-1, Math.min(1, (s.x - lx) / ARENA_RADIUS));
-        this.audio.play(s.cue as SoundCueName, pan);
-
-        if (s.cue === 'wallHit') {
-          this.ripples.push({
-            position: vec2(s.x, s.y),
-            startTime: now,
-            duration: 0.5,
-            maxRadius: 2.0,
-            color: '#5a5aff',
-          });
+        const pos = vec2(s.x, s.y);
+        switch (s.cue) {
+          case 'wallHit':
+            this.fx.wallHit(pos, listenerPos);
+            break;
+          case 'ballBounce':
+            this.fx.ballBounce(pos, listenerPos);
+            break;
+          case 'totemHit':
+            this.fx.totemHit(pos, listenerPos);
+            break;
+          default:
+            this.fx.playSound(s.cue as SoundCueName, pos, listenerPos);
+            break;
         }
       }
     }
   }
 
   private handleGoal(msg: ServerGoalMsg): void {
-    const now = performance.now() / 1000;
-    const color = msg.scoringTeam === 'home' ? TEAMS.home.color : TEAMS.away.color;
     const totemTeam: TeamId = msg.scoringTeam === 'home' ? 'away' : 'home';
-
-    this.totemGlows.push({ team: totemTeam, startTime: now, duration: 1.5, color });
-    this.scoreFlash = { team: msg.scoringTeam, startTime: now, duration: 2.0, points: msg.points };
-
-    this.ripples.push(
-      { position: { ...this.arena.totems[totemTeam].position }, startTime: now, duration: 0.5, maxRadius: 2.0, color },
-    );
-
+    this.fx.goal(msg.scoringTeam, msg.points, totemTeam, this.arena.totems[totemTeam].position);
     this.match.score = msg.score;
-    this.audio.playGoalFanfare();
-  }
-
-  private pruneEffects(): void {
-    const now = performance.now() / 1000;
-    this.ripples = this.ripples.filter(r => now - r.startTime < r.duration);
-    this.totemGlows = this.totemGlows.filter(g => now - g.startTime < g.duration);
-    if (this.scoreFlash && now - this.scoreFlash.startTime >= this.scoreFlash.duration) {
-      this.scoreFlash = null;
-    }
   }
 
   private render(now: number): void {
     this.renderer.clear();
-    drawArena(this.renderer, this.arena, this.totemGlows, now);
-    drawRipples(this.renderer, this.ripples, now);
+    drawArena(this.renderer, this.arena, this.fx.totemGlows, now);
+    drawRipples(this.renderer, this.fx.ripples, now);
     drawPlayers(this.renderer, this.players, this.controlledPlayerId);
     drawBall(this.renderer, this.ball);
 
     const rect = this.renderer.context.canvas.getBoundingClientRect();
-    drawHud(this.renderer.context, this.match, rect.width, rect.height, this.scoreFlash, now);
+    drawHud(this.renderer.context, this.match, rect.width, rect.height, this.fx.scoreFlash, now);
   }
 }

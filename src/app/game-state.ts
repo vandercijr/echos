@@ -2,7 +2,6 @@ import { Arena, createArena } from '@/game/arena';
 import { Ball, createBall } from '@/game/ball';
 import { Player, createTeamPlayers } from '@/game/player';
 import { MatchState, createMatch, startMatch } from '@/game/match';
-import { RippleEffect } from '@/rendering/effects-renderer';
 import { TeamId } from '@/game/teams';
 
 export interface TotemGlow {
@@ -25,9 +24,6 @@ export interface GameState {
   players: Player[];
   match: MatchState;
   controlledPlayerId: number;
-  ripples: RippleEffect[];
-  totemGlows: TotemGlow[];
-  scoreFlash: ScoreFlash | null;
   kickoffTimer: number;
   lastScoringTeam: TeamId | null;
 }
@@ -42,9 +38,6 @@ export function createInitialState(): GameState {
     players: [...homePlayers, ...awayPlayers],
     match: startMatch(createMatch()),
     controlledPlayerId: 1,
-    ripples: [],
-    totemGlows: [],
-    scoreFlash: null,
     kickoffTimer: 0,
     lastScoringTeam: null,
   };
