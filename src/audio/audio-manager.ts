@@ -1,5 +1,12 @@
 import { SoundCueName } from './sound-config';
 
+const SOUND_COOLDOWNS: Partial<Record<SoundCueName, number>> = {
+  ballBounce: 0.1,
+  wallHit: 0.1,
+  playerMove: 0.15,
+  totemHit: 0.3,
+};
+
 export class AudioManager {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
@@ -7,6 +14,7 @@ export class AudioManager {
   private reverbGain: GainNode | null = null;
   private dryGain: GainNode | null = null;
   private _volume = 0.8;
+  private lastPlayed = new Map<SoundCueName, number>();
 
   init(): void {
     this.ctx = new AudioContext();
@@ -159,6 +167,14 @@ export class AudioManager {
 
   play(name: SoundCueName, pan = 0): void {
     if (!this.ctx || !this.masterGain) return;
+
+    const cooldown = SOUND_COOLDOWNS[name];
+    if (cooldown) {
+      const now = performance.now() / 1000;
+      const last = this.lastPlayed.get(name) || 0;
+      if (now - last < cooldown) return;
+      this.lastPlayed.set(name, now);
+    }
 
     switch (name) {
       case 'ballBounce':
