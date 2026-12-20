@@ -17,6 +17,7 @@ import { KeyboardControls } from '@/input/keyboard-controls';
 import { InputManager } from '@/input/input-manager';
 import { vec2 } from '@/physics/vector';
 import { SoundCueName } from '@/audio/sound-config';
+import { TouchControls } from '@/input/touch-controls';
 
 export class NetworkedLoop {
   private running = false;
@@ -50,6 +51,10 @@ export class NetworkedLoop {
     }
 
     client.onMessage((msg) => this.handleServerMsg(msg));
+  }
+
+  enableTouch(touch: TouchControls): void {
+    this.input.enableTouch(touch);
   }
 
   setTeam(team: TeamId): void {

@@ -146,6 +146,117 @@
       50% { opacity: 1; }
     }
     .waiting { animation: pulse 1.5s ease-in-out infinite; }
+
+    /* Touch gamepad */
+    #touch-gamepad {
+      display: none;
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 20;
+      padding: 16px 24px 24px;
+      justify-content: space-between;
+      align-items: flex-end;
+      pointer-events: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    #touch-gamepad > * {
+      pointer-events: auto;
+    }
+
+    .touch-dpad {
+      position: relative;
+      width: 140px;
+      height: 140px;
+      touch-action: none;
+    }
+
+    .dpad-bg {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+    }
+
+    .dpad-knob {
+      position: absolute;
+      width: 56px;
+      height: 56px;
+      top: 50%;
+      left: 50%;
+      margin: -28px 0 0 -28px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.2);
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      transition: transform 0.05s ease-out;
+    }
+
+    .touch-buttons {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .touch-btn {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: rgba(255, 255, 255, 0.08);
+      color: #e0e0e0;
+      font-size: 1.4rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      touch-action: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .touch-btn.active {
+      background: rgba(255, 255, 255, 0.25);
+      border-color: rgba(255, 255, 255, 0.5);
+    }
+
+    .touch-btn-throw {
+      border-color: rgba(0, 229, 255, 0.4);
+      color: #00e5ff;
+    }
+
+    .touch-btn-throw.active {
+      background: rgba(0, 229, 255, 0.25);
+    }
+
+    .touch-btn-switch {
+      border-color: rgba(255, 171, 0, 0.4);
+      color: #ffab00;
+    }
+
+    .touch-btn-switch.active {
+      background: rgba(255, 171, 0, 0.25);
+    }
+
+    #toggle-gamepad {
+      position: fixed;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 21;
+      padding: 6px 16px;
+      font-size: 0.75rem;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      color: #e0e0e0;
+      cursor: pointer;
+      border-radius: 4px;
+      display: none;
+    }
+
+    #toggle-gamepad:hover { background: rgba(255, 255, 255, 0.12); }
   </style>
 </head>
 <body>
@@ -205,6 +316,7 @@
   </div>
 
   <canvas id="game-canvas" role="img" aria-label="Game arena"></canvas>
+  <button id="toggle-gamepad">Controle</button>
   <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

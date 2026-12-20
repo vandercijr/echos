@@ -4,6 +4,7 @@ import { AudioManager } from '@/audio/audio-manager';
 import { CanvasRenderer } from '@/rendering/canvas-renderer';
 import { KeyboardControls } from '@/input/keyboard-controls';
 import { InputManager } from '@/input/input-manager';
+import { TouchControls, isMobileDevice } from '@/input/touch-controls';
 import { showScreen, hideAllScreens, showCanvas, setRoomCode, setError } from '@/ui/menus';
 import { GameClient } from '@/net/client';
 import { NetworkedLoop } from '@/net/networked-loop';
@@ -23,8 +24,10 @@ const WS_URL = getWsUrl();
 
 let audio: AudioManager | null = null;
 let keyboard: KeyboardControls | null = null;
+let touch: TouchControls | null = null;
+const isMobile = isMobileDevice();
 
-function ensureAudioAndKeyboard(): { audio: AudioManager; keyboard: KeyboardControls } {
+function ensureInputs(): { audio: AudioManager; keyboard: KeyboardControls } {
   if (!audio) {
     audio = new AudioManager();
     audio.init();
@@ -33,11 +36,38 @@ function ensureAudioAndKeyboard(): { audio: AudioManager; keyboard: KeyboardCont
   if (!keyboard) {
     keyboard = new KeyboardControls();
   }
+  if (!touch) {
+    touch = new TouchControls();
+  }
   return { audio, keyboard };
 }
 
+function setupInput(input: InputManager): void {
+  if (touch) {
+    input.enableTouch(touch);
+  }
+  if (isMobile) {
+    touch?.show();
+  }
+}
+
+function showToggleButton(): void {
+  const btn = document.getElementById('toggle-gamepad');
+  if (!btn || isMobile) return;
+  btn.style.display = 'block';
+  btn.addEventListener('click', () => {
+    if (touch?.isVisible()) {
+      touch.hide();
+      btn.textContent = 'Controle';
+    } else {
+      touch?.show();
+      btn.textContent = 'Teclado';
+    }
+  });
+}
+
 function startSinglePlayer(): void {
-  const { audio, keyboard } = ensureAudioAndKeyboard();
+  const { audio, keyboard } = ensureInputs();
   const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
 
   hideAllScreens();
@@ -45,6 +75,9 @@ function startSinglePlayer(): void {
 
   const renderer = new CanvasRenderer(canvas);
   const input = new InputManager(keyboard);
+  setupInput(input);
+  showToggleButton();
+
   const state = createInitialState();
   const loop = new GameLoop(state, input, audio, renderer);
 
@@ -60,7 +93,7 @@ function startAgainstCreate(): void {
     return;
   }
 
-  const { audio, keyboard } = ensureAudioAndKeyboard();
+  const { audio, keyboard } = ensureInputs();
   const client = new GameClient();
 
   showScreen('screen-connecting');
@@ -87,10 +120,13 @@ function startAgainstCreate(): void {
         const startMsg = msg as { yourTeam: TeamId };
         hideAllScreens();
         showCanvas();
+        showToggleButton();
 
         const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
         const renderer = new CanvasRenderer(canvas);
         const loop = new NetworkedLoop(client, audio, renderer, keyboard);
+        if (touch) loop.enableTouch(touch);
+        if (isMobile) touch?.show();
         loop.setTeam(startMsg.yourTeam);
         window.addEventListener('resize', () => renderer.resize());
         loop.start();
@@ -114,7 +150,7 @@ function startAgainstJoin(): void {
   if (!name) { setError('join-error', 'Enter your name'); return; }
   if (!code || code.length < 4) { setError('join-error', 'Enter room code'); return; }
 
-  const { audio, keyboard } = ensureAudioAndKeyboard();
+  const { audio, keyboard } = ensureInputs();
   const client = new GameClient();
 
   showScreen('screen-connecting');
@@ -136,10 +172,13 @@ function startAgainstJoin(): void {
         const startMsg = msg as { yourTeam: TeamId };
         hideAllScreens();
         showCanvas();
+        showToggleButton();
 
         const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
         const renderer = new CanvasRenderer(canvas);
         const loop = new NetworkedLoop(client, audio, renderer, keyboard);
+        if (touch) loop.enableTouch(touch);
+        if (isMobile) touch?.show();
         loop.setTeam(startMsg.yourTeam);
         window.addEventListener('resize', () => renderer.resize());
         loop.start();
