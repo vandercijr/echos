@@ -3,7 +3,7 @@ import { GameAction } from './control-mapping';
 export class TouchControls {
   private activeActions = new Set<GameAction>();
   private justPressedActions = new Set<GameAction>();
-  private dpadTouchId: number | null = null;
+  private dpadActive = false;
   private visible = false;
 
   constructor() {
@@ -58,17 +58,25 @@ export class TouchControls {
     this.setupButton('touch-switch', 'switch_player');
   }
 
+  private getPointerPos(e: TouchEvent | MouseEvent): { x: number; y: number } | null {
+    if ('touches' in e) {
+      const t = e.changedTouches[0];
+      return t ? { x: t.clientX, y: t.clientY } : null;
+    }
+    return { x: e.clientX, y: e.clientY };
+  }
+
   private setupDpad(): void {
     const dpad = document.getElementById('touch-dpad')!;
     const knob = document.getElementById('dpad-knob')!;
     const radius = 50;
 
-    const updateDirection = (_cx: number, _cy: number, touch: Touch) => {
+    const updateDirection = (px: number, py: number) => {
       const rect = dpad.getBoundingClientRect();
       const centerX = rect.left + rect.width / 2;
       const centerY = rect.top + rect.height / 2;
-      const dx = touch.clientX - centerX;
-      const dy = touch.clientY - centerY;
+      const dx = px - centerX;
+      const dy = py - centerY;
       const dist = Math.sqrt(dx * dx + dy * dy);
       const clampedDist = Math.min(dist, radius);
       const angle = Math.atan2(dy, dx);
@@ -94,7 +102,7 @@ export class TouchControls {
     };
 
     const resetDpad = () => {
-      this.dpadTouchId = null;
+      this.dpadActive = false;
       knob.style.transform = 'translate(0px, 0px)';
       this.activeActions.delete('move_up');
       this.activeActions.delete('move_down');
@@ -104,52 +112,61 @@ export class TouchControls {
 
     dpad.addEventListener('touchstart', (e) => {
       e.preventDefault();
-      const touch = e.changedTouches[0];
-      this.dpadTouchId = touch.identifier;
-      updateDirection(0, 0, touch);
+      this.dpadActive = true;
+      const pos = this.getPointerPos(e);
+      if (pos) updateDirection(pos.x, pos.y);
     }, { passive: false });
 
     dpad.addEventListener('touchmove', (e) => {
       e.preventDefault();
-      for (let i = 0; i < e.changedTouches.length; i++) {
-        const touch = e.changedTouches[i];
-        if (touch.identifier === this.dpadTouchId) {
-          updateDirection(0, 0, touch);
-        }
+      if (this.dpadActive) {
+        const pos = this.getPointerPos(e);
+        if (pos) updateDirection(pos.x, pos.y);
       }
     }, { passive: false });
 
-    dpad.addEventListener('touchend', (e) => {
-      for (let i = 0; i < e.changedTouches.length; i++) {
-        if (e.changedTouches[i].identifier === this.dpadTouchId) {
-          resetDpad();
-        }
+    dpad.addEventListener('touchend', () => resetDpad());
+    dpad.addEventListener('touchcancel', () => resetDpad());
+
+    dpad.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      this.dpadActive = true;
+      updateDirection(e.clientX, e.clientY);
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (this.dpadActive) {
+        updateDirection(e.clientX, e.clientY);
       }
     });
 
-    dpad.addEventListener('touchcancel', () => resetDpad());
+    window.addEventListener('mouseup', () => {
+      if (this.dpadActive) resetDpad();
+    });
   }
 
   private setupButton(id: string, action: GameAction): void {
     const btn = document.getElementById(id)!;
 
-    btn.addEventListener('touchstart', (e) => {
+    const press = (e: Event) => {
       e.preventDefault();
       this.activeActions.add(action);
       this.justPressedActions.add(action);
       btn.classList.add('active');
-    }, { passive: false });
+    };
 
-    btn.addEventListener('touchend', (e) => {
-      e.preventDefault();
+    const release = () => {
       this.activeActions.delete(action);
       btn.classList.remove('active');
-    });
+    };
 
-    btn.addEventListener('touchcancel', () => {
-      this.activeActions.delete(action);
-      btn.classList.remove('active');
-    });
+    btn.addEventListener('touchstart', press, { passive: false });
+    btn.addEventListener('touchend', (e) => { e.preventDefault(); release(); });
+    btn.addEventListener('touchcancel', release);
+
+    btn.addEventListener('mousedown', press);
+    btn.addEventListener('mouseup', release);
+    btn.addEventListener('mouseleave', release);
   }
 }
 
