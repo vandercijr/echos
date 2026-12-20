@@ -332,6 +332,14 @@ export class Room {
     const ballClamped = constrainToEdges(this.ball.x, this.ball.y, BALL_RADIUS);
     this.ball.x = ballClamped.x;
     this.ball.y = ballClamped.y;
+
+    const ballDist = Math.sqrt(this.ball.x * this.ball.x + this.ball.y * this.ball.y);
+    if (ballDist > ARENA_RADIUS) {
+      this.ball.x = 0;
+      this.ball.y = 0;
+      this.ball.vx = 0;
+      this.ball.vy = 0;
+    }
   }
 
   private checkTotemCollisions(): void {

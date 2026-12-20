@@ -13,9 +13,10 @@ import { PLAYER_MAX_SPEED, resetPlayersToStarting } from '@/game/player';
 import { updateBallPosition, resolveBallEdgeCollision, resolveBallPlayerCollision } from '@/physics/ball-physics';
 import { applyVelocity } from '@/physics/movement';
 import { circleVsCircle, constrainCircleToEdges } from '@/physics/collision';
+import { ARENA_RADIUS } from '@/game/arena';
 import { evaluateGoal, applyGoal } from '@/game/scoring';
 import { resetBall } from '@/game/ball';
-import { scale, vec2 } from '@/physics/vector';
+import { scale, vec2, length } from '@/physics/vector';
 import { updateBotPlayers } from '@/ai/bot-controller';
 
 const KICKOFF_DELAY = 1.5;
@@ -154,6 +155,11 @@ export class GameLoop {
     this.state.ball.position = constrainCircleToEdges(
       this.state.ball.position, this.state.ball.radius, this.state.arena.edges,
     );
+
+    if (length(this.state.ball.position) > ARENA_RADIUS) {
+      this.state.ball.position = vec2(0, 0);
+      this.state.ball.velocity = vec2(0, 0);
+    }
   }
 
   private checkTotemCollisions(): void {
