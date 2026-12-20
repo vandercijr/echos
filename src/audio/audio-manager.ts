@@ -82,6 +82,29 @@ export class AudioManager {
     return { dry: dryPanner, wet: wetPanner };
   }
 
+  private playSimple(freq: number, type: OscillatorType, vol: number, duration: number, pan: number): void {
+    const ctx = this.ctx!;
+    const now = ctx.currentTime;
+
+    const osc = ctx.createOscillator();
+    osc.type = type;
+    osc.frequency.value = freq;
+
+    const gain = ctx.createGain();
+    const panner = ctx.createStereoPanner();
+    panner.pan.value = Math.max(-1, Math.min(1, pan));
+
+    gain.gain.setValueAtTime(vol, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+    osc.connect(gain);
+    gain.connect(panner);
+    panner.connect(this.masterGain!);
+
+    osc.start(now);
+    osc.stop(now + duration + 0.02);
+  }
+
   private playTone(
     freq: number,
     type: OscillatorType,
@@ -178,15 +201,13 @@ export class AudioManager {
 
     switch (name) {
       case 'ballBounce':
-        this.playTone(280, 'sine', 0.3, 0.12, 0.003, pan);
-        this.playTone(560, 'sine', 0.1, 0.08, 0.003, pan);
-        this.playNoise(0.06, 0.15, 0.002, pan, 3000, 3);
+        this.playSimple(300, 'sine', 0.5, 0.15, pan);
+        this.playSimple(600, 'sine', 0.2, 0.1, pan);
         break;
 
       case 'wallHit':
-        this.playTone(140, 'triangle', 0.25, 0.2, 0.005, pan, 0, 800);
-        this.playTone(70, 'sine', 0.3, 0.25, 0.005, pan);
-        this.playNoise(0.1, 0.2, 0.003, pan, 1200, 2);
+        this.playSimple(150, 'triangle', 0.5, 0.2, pan);
+        this.playSimple(80, 'sine', 0.4, 0.25, pan);
         break;
 
       case 'totemHit':
@@ -197,12 +218,12 @@ export class AudioManager {
         break;
 
       case 'playerMove':
-        this.playTone(90, 'sine', 0.06, 0.06, 0.005, pan, 0, 400);
+        this.playSimple(90, 'sine', 0.08, 0.06, pan);
         break;
 
       case 'possession':
-        this.playTone(392, 'sine', 0.2, 0.12, 0.005, pan);
-        this.playTone(523, 'sine', 0.15, 0.1, 0.005, pan);
+        this.playSimple(392, 'sine', 0.3, 0.15, pan);
+        this.playSimple(523, 'sine', 0.2, 0.12, pan);
         break;
 
       case 'matchStart':
