@@ -133,10 +133,11 @@ export class GameLoop {
     }
 
     for (const player of this.state.players) {
-      const result = resolveBallPlayerCollision(this.state.ball, {
-        position: player.position,
-        radius: player.radius,
-      });
+      const result = resolveBallPlayerCollision(
+        this.state.ball,
+        { position: player.position, radius: player.radius },
+        player.velocity,
+      );
       if (result.hit) {
         this.state.ball = {
           ...result.ball,
