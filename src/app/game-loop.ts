@@ -12,7 +12,7 @@ import { tickClock } from '@/game/match';
 import { PLAYER_MAX_SPEED, resetPlayersToStarting } from '@/game/player';
 import { updateBallPosition, resolveBallEdgeCollision, resolveBallPlayerCollision } from '@/physics/ball-physics';
 import { applyVelocity } from '@/physics/movement';
-import { circleVsCircle } from '@/physics/collision';
+import { circleVsCircle, constrainCircleToEdges } from '@/physics/collision';
 import { evaluateGoal, applyGoal } from '@/game/scoring';
 import { resetBall } from '@/game/ball';
 import { scale, vec2 } from '@/physics/vector';
@@ -120,6 +120,7 @@ export class GameLoop {
 
     player.velocity = scale(dir, PLAYER_MAX_SPEED);
     player.position = applyVelocity(player.position, player.velocity, dt);
+    player.position = constrainCircleToEdges(player.position, player.radius, this.state.arena.edges);
   }
 
   private updateBall(dt: number): void {

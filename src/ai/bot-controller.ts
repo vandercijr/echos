@@ -4,6 +4,7 @@ import { Ball } from '@/game/ball';
 import { Arena } from '@/game/arena';
 import { TeamId } from '@/game/teams';
 import { applyVelocity } from '@/physics/movement';
+import { constrainCircleToEdges } from '@/physics/collision';
 
 const BOT_SPEED = PLAYER_MAX_SPEED * 0.65;
 const SUPPORT_SPEED = BOT_SPEED * 0.75;
@@ -161,6 +162,6 @@ export function updateBotPlayers(
     const speed = role === 'chaser' ? BOT_SPEED : SUPPORT_SPEED;
     player.velocity = steerToward(state, target, player.position, speed);
     player.position = applyVelocity(player.position, player.velocity, dt);
-    player.position = clampToArena(player.position, arena.radius);
+    player.position = constrainCircleToEdges(player.position, player.radius, arena.edges);
   }
 }

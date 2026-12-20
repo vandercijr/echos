@@ -82,6 +82,31 @@ function dot(ax: number, ay: number, bx: number, by: number): number {
   return ax * bx + ay * by;
 }
 
+function constrainToEdges(px: number, py: number, radius: number): { x: number; y: number } {
+  let x = px;
+  let y = py;
+  for (const edge of ARENA_EDGES) {
+    const dx = x - edge.sx;
+    const dy = y - edge.sy;
+    const ex = edge.ex - edge.sx;
+    const ey = edge.ey - edge.sy;
+    const eLenSq = ex * ex + ey * ey;
+    if (eLenSq === 0) continue;
+    let t = (dx * ex + dy * ey) / eLenSq;
+    t = Math.max(0, Math.min(1, t));
+    const cx = edge.sx + ex * t;
+    const cy = edge.sy + ey * t;
+    const d = dist(x, y, cx, cy);
+    if (d < radius) {
+      const nx = d > 0 ? (x - cx) / d : edge.nx;
+      const ny = d > 0 ? (y - cy) / d : edge.ny;
+      x += nx * (radius - d);
+      y += ny * (radius - d);
+    }
+  }
+  return { x, y };
+}
+
 export class Room {
   code: string;
   participants: Participant[] = [];
@@ -206,6 +231,9 @@ export class Room {
         }
         controlled.x += controlled.vx * TICK_DT;
         controlled.y += controlled.vy * TICK_DT;
+        const clamped = constrainToEdges(controlled.x, controlled.y, PLAYER_RADIUS);
+        controlled.x = clamped.x;
+        controlled.y = clamped.y;
       }
     }
 

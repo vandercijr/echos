@@ -51,6 +51,29 @@ export function circleVsEdge(circle: CircleCollider, edge: Edge): CollisionResul
   };
 }
 
+export function constrainCircleToEdges(position: Vec2, radius: number, edges: Edge[]): Vec2 {
+  let pos = position;
+  for (const edge of edges) {
+    const ab = sub(edge.end, edge.start);
+    const ac = sub(pos, edge.start);
+    const abLenSq = dot(ab, ab);
+    if (abLenSq === 0) continue;
+
+    let t = dot(ac, ab) / abLenSq;
+    t = Math.max(0, Math.min(1, t));
+
+    const closest = add(edge.start, scale(ab, t));
+    const diff = sub(pos, closest);
+    const dist = length(diff);
+
+    if (dist < radius) {
+      const normal = dist > 0 ? normalize(diff) : edge.normal;
+      pos = add(pos, scale(normal, radius - dist));
+    }
+  }
+  return pos;
+}
+
 export function circleVsCircle(a: CircleCollider, b: CircleCollider): CollisionResult {
   const diff = sub(a.position, b.position);
   const distSq = distanceSq(a.position, b.position);
