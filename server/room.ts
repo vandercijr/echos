@@ -271,31 +271,6 @@ export class Room {
     this.ball.x += this.ball.vx * TICK_DT;
     this.ball.y += this.ball.vy * TICK_DT;
 
-    for (const edge of ARENA_EDGES) {
-      const dx = this.ball.x - edge.sx;
-      const dy = this.ball.y - edge.sy;
-      const ex = edge.ex - edge.sx;
-      const ey = edge.ey - edge.sy;
-      const edgeLenSq = ex * ex + ey * ey;
-      let t = (dx * ex + dy * ey) / edgeLenSq;
-      t = Math.max(0, Math.min(1, t));
-      const cx = edge.sx + ex * t;
-      const cy = edge.sy + ey * t;
-      const d = dist(this.ball.x, this.ball.y, cx, cy);
-      if (d < BALL_RADIUS) {
-        const pen = BALL_RADIUS - d;
-        const nx = d > 0 ? (this.ball.x - cx) / d : edge.nx;
-        const ny = d > 0 ? (this.ball.y - cy) / d : edge.ny;
-        this.ball.x += nx * pen;
-        this.ball.y += ny * pen;
-        const dn = 2 * dot(this.ball.vx, this.ball.vy, nx, ny);
-        this.ball.vx = (this.ball.vx - dn * nx) * BALL_RESTITUTION;
-        this.ball.vy = (this.ball.vy - dn * ny) * BALL_RESTITUTION;
-        this.ball.touchedWall = true;
-        this.pendingSounds.push({ cue: 'wallHit', x: this.ball.x, y: this.ball.y });
-      }
-    }
-
     for (const pl of this.players) {
       const d = dist(this.ball.x, this.ball.y, pl.x, pl.y);
       const minDist = BALL_RADIUS + PLAYER_RADIUS;
@@ -328,6 +303,35 @@ export class Room {
         this.pendingSounds.push({ cue: 'ballBounce', x: this.ball.x, y: this.ball.y });
       }
     }
+
+    for (const edge of ARENA_EDGES) {
+      const dx = this.ball.x - edge.sx;
+      const dy = this.ball.y - edge.sy;
+      const ex = edge.ex - edge.sx;
+      const ey = edge.ey - edge.sy;
+      const edgeLenSq = ex * ex + ey * ey;
+      let t = (dx * ex + dy * ey) / edgeLenSq;
+      t = Math.max(0, Math.min(1, t));
+      const cx = edge.sx + ex * t;
+      const cy = edge.sy + ey * t;
+      const d = dist(this.ball.x, this.ball.y, cx, cy);
+      if (d < BALL_RADIUS) {
+        const pen = BALL_RADIUS - d;
+        const nx = d > 0 ? (this.ball.x - cx) / d : edge.nx;
+        const ny = d > 0 ? (this.ball.y - cy) / d : edge.ny;
+        this.ball.x += nx * pen;
+        this.ball.y += ny * pen;
+        const dn = 2 * dot(this.ball.vx, this.ball.vy, nx, ny);
+        this.ball.vx = (this.ball.vx - dn * nx) * BALL_RESTITUTION;
+        this.ball.vy = (this.ball.vy - dn * ny) * BALL_RESTITUTION;
+        this.ball.touchedWall = true;
+        this.pendingSounds.push({ cue: 'wallHit', x: this.ball.x, y: this.ball.y });
+      }
+    }
+
+    const ballClamped = constrainToEdges(this.ball.x, this.ball.y, BALL_RADIUS);
+    this.ball.x = ballClamped.x;
+    this.ball.y = ballClamped.y;
   }
 
   private checkTotemCollisions(): void {

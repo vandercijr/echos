@@ -127,14 +127,6 @@ export class GameLoop {
     const updated = updateBallPosition(this.state.ball, dt);
     this.state.ball = { ...this.state.ball, position: updated.position, velocity: updated.velocity };
 
-    for (const edge of this.state.arena.edges) {
-      const result = resolveBallEdgeCollision(this.state.ball, edge);
-      if (result.hit) {
-        this.state.ball = { ...result.ball, touchedWall: true, lastTeamToTouch: this.state.ball.lastTeamToTouch };
-        this.fx.wallHit(this.state.ball.position, this.getListenerPos());
-      }
-    }
-
     for (const player of this.state.players) {
       const result = resolveBallPlayerCollision(
         this.state.ball,
@@ -150,6 +142,18 @@ export class GameLoop {
         this.fx.ballBounce(player.position, this.getListenerPos());
       }
     }
+
+    for (const edge of this.state.arena.edges) {
+      const result = resolveBallEdgeCollision(this.state.ball, edge);
+      if (result.hit) {
+        this.state.ball = { ...result.ball, touchedWall: true, lastTeamToTouch: this.state.ball.lastTeamToTouch };
+        this.fx.wallHit(this.state.ball.position, this.getListenerPos());
+      }
+    }
+
+    this.state.ball.position = constrainCircleToEdges(
+      this.state.ball.position, this.state.ball.radius, this.state.arena.edges,
+    );
   }
 
   private checkTotemCollisions(): void {
