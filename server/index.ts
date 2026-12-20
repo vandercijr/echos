@@ -1,9 +1,12 @@
-import { createServer } from 'http';
+import { createServer, IncomingMessage, ServerResponse } from 'http';
 import { WebSocketServer, WebSocket } from 'ws';
+import { readFileSync, existsSync, statSync } from 'fs';
+import { join, extname } from 'path';
 import { Room } from './room.js';
 import { ClientMsg } from './protocol.js';
 
 const PORT = Number(process.env.PORT) || 3001;
+const STATIC_DIR = join(import.meta.dirname, '..', 'dist');
 const rooms = new Map<string, Room>();
 const clientRoom = new Map<WebSocket, Room>();
 
@@ -18,10 +21,34 @@ function send(ws: WebSocket, msg: Record<string, unknown>): void {
   if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(msg));
 }
 
-const server = createServer((_req, res) => {
-  res.writeHead(200, { 'Content-Type': 'text/plain' });
-  res.end('ECHOS server');
-});
+const MIME: Record<string, string> = {
+  '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css',
+  '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon', '.woff2': 'font/woff2',
+};
+
+function serveStatic(req: IncomingMessage, res: ServerResponse): void {
+  const url = req.url === '/' ? '/index.html' : req.url || '/index.html';
+  let filePath = join(STATIC_DIR, url);
+
+  if (!existsSync(filePath) || !statSync(filePath).isFile()) {
+    filePath = join(STATIC_DIR, 'index.html');
+  }
+
+  if (!existsSync(filePath)) {
+    res.writeHead(404, { 'Content-Type': 'text/plain' });
+    res.end('Not found');
+    return;
+  }
+
+  const ext = extname(filePath);
+  const contentType = MIME[ext] || 'application/octet-stream';
+  const content = readFileSync(filePath);
+  res.writeHead(200, { 'Content-Type': contentType });
+  res.end(content);
+}
+
+const server = createServer(serveStatic);
 
 const wss = new WebSocketServer({ server });
 

@@ -10,7 +10,15 @@ import { NetworkedLoop } from '@/net/networked-loop';
 import { ServerMsg } from '@/net/protocol';
 import { TeamId } from '@/game/teams';
 
-const WS_URL = `ws://${window.location.hostname}:3001`;
+function getWsUrl(): string {
+  const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  if (window.location.port === '5173') {
+    return `ws://${window.location.hostname}:3001`;
+  }
+  return `${proto}//${window.location.host}`;
+}
+
+const WS_URL = getWsUrl();
 
 let audio: AudioManager | null = null;
 let keyboard: KeyboardControls | null = null;
