@@ -11,10 +11,11 @@ import { ServerMsg } from '@/net/protocol';
 import { TeamId } from '@/game/teams';
 
 function getWsUrl(): string {
-  const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-  if (window.location.port === '5173') {
+  const isDev = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+  if (isDev && window.location.port === '5173') {
     return `ws://${window.location.hostname}:3001`;
   }
+  const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
   return `${proto}//${window.location.host}`;
 }
 
