@@ -94,6 +94,7 @@ export class Room {
   kickoffTimer = 0;
   lastScoringTeam: TeamId | null = null;
   private interval: ReturnType<typeof setInterval> | null = null;
+  private pendingSounds: { cue: string; x: number; y: number }[] = [];
 
   constructor(code: string) {
     this.code = code;
@@ -263,6 +264,7 @@ export class Room {
         this.ball.vx = (this.ball.vx - dn * nx) * BALL_RESTITUTION;
         this.ball.vy = (this.ball.vy - dn * ny) * BALL_RESTITUTION;
         this.ball.touchedWall = true;
+        this.pendingSounds.push({ cue: 'wallHit', x: this.ball.x, y: this.ball.y });
       }
     }
 
@@ -279,6 +281,7 @@ export class Room {
         this.ball.vx = (this.ball.vx - dn * nx) * BALL_RESTITUTION;
         this.ball.vy = (this.ball.vy - dn * ny) * BALL_RESTITUTION;
         this.ball.lastTeam = pl.team;
+        this.pendingSounds.push({ cue: 'ballBounce', x: this.ball.x, y: this.ball.y });
       }
     }
   }
@@ -328,6 +331,9 @@ export class Room {
   }
 
   private broadcastState(): void {
+    const sounds = this.pendingSounds;
+    this.pendingSounds = [];
+
     for (const p of this.participants) {
       this.send(p.ws, {
         type: 'state',
@@ -338,6 +344,7 @@ export class Room {
         period: this.period,
         phase: this.phase,
         controlledId: p.controlledId,
+        sounds,
       });
     }
   }

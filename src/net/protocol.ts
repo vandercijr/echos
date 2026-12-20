@@ -47,6 +47,12 @@ export interface NetPlayerState {
   y: number;
 }
 
+export interface NetSoundEvent {
+  cue: string;
+  x: number;
+  y: number;
+}
+
 export interface ServerStateMsg {
   type: 'state';
   ball: { x: number; y: number; vx: number; vy: number };
@@ -56,6 +62,7 @@ export interface ServerStateMsg {
   period: number;
   phase: MatchPhase;
   controlledId: number;
+  sounds: NetSoundEvent[];
 }
 
 export interface ServerGoalMsg {

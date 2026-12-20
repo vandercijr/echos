@@ -14,10 +14,11 @@ import { MatchState } from '@/game/match';
 import { TeamId, TEAMS } from '@/game/teams';
 import { KeyboardControls } from '@/input/keyboard-controls';
 import { InputManager } from '@/input/input-manager';
-import { Vec2, vec2, distance, length, sub } from '@/physics/vector';
+import { vec2 } from '@/physics/vector';
 import { TotemGlow, ScoreFlash } from '@/app/game-state';
 import { RippleEffect } from '@/rendering/effects-renderer';
 import { ARENA_RADIUS } from '@/game/arena';
+import { SoundCueName } from '@/audio/sound-config';
 
 export class NetworkedLoop {
   private running = false;
@@ -30,7 +31,6 @@ export class NetworkedLoop {
   private totemGlows: TotemGlow[] = [];
   private scoreFlash: ScoreFlash | null = null;
   private input: InputManager;
-  private prevBallVel: Vec2 = vec2(0, 0);
 
   constructor(
     private client: GameClient,
@@ -107,14 +107,8 @@ export class NetworkedLoop {
   }
 
   private applyState(msg: ServerStateMsg): void {
-    const newBallPos = vec2(msg.ball.x, msg.ball.y);
-    const newBallVel = vec2(msg.ball.vx, msg.ball.vy);
-
-    this.detectSounds(newBallPos, newBallVel);
-
-    this.prevBallVel = newBallVel;
-    this.ball.position = newBallPos;
-    this.ball.velocity = newBallVel;
+    this.ball.position = vec2(msg.ball.x, msg.ball.y);
+    this.ball.velocity = vec2(msg.ball.vx, msg.ball.vy);
 
     for (const np of msg.players) {
       const p = this.players.find(x => x.id === np.id);
@@ -129,34 +123,15 @@ export class NetworkedLoop {
     this.match.period = msg.period;
     this.match.phase = msg.phase;
     this.controlledPlayerId = msg.controlledId;
-  }
 
-  private detectSounds(newPos: Vec2, newVel: Vec2): void {
-    const velChange = length(sub(newVel, this.prevBallVel));
+    if (msg.sounds) {
+      const listener = this.players.find(p => p.id === this.controlledPlayerId);
+      const lx = listener?.position.x ?? 0;
 
-    if (velChange < 0.5) return;
-
-    const listener = this.players.find(p => p.id === this.controlledPlayerId);
-    const listenerX = listener?.position.x ?? 0;
-    const pan = Math.max(-1, Math.min(1, (newPos.x - listenerX) / ARENA_RADIUS));
-
-    const distFromCenter = length(newPos);
-    const nearWall = distFromCenter > ARENA_RADIUS * 0.7;
-
-    let nearPlayer = false;
-    for (const p of this.players) {
-      if (distance(p.position, newPos) < 2.0) {
-        nearPlayer = true;
-        break;
+      for (const s of msg.sounds) {
+        const pan = Math.max(-1, Math.min(1, (s.x - lx) / ARENA_RADIUS));
+        this.audio.play(s.cue as SoundCueName, pan);
       }
-    }
-
-    if (nearWall) {
-      this.audio.play('wallHit', pan);
-    } else if (nearPlayer) {
-      this.audio.play('ballBounce', pan);
-    } else if (velChange > 2.0) {
-      this.audio.play('ballBounce', pan);
     }
   }
 
