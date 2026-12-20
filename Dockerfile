@@ -1,21 +1,16 @@
-FROM node:22-alpine AS base
+FROM node:22-alpine AS frontend-build
 WORKDIR /app
-
-FROM base AS deps
 COPY package.json package-lock.json* ./
 RUN npm install
-
-FROM base AS dev
-COPY --from=deps /app/node_modules ./node_modules
-COPY . .
-EXPOSE 5173
-CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0"]
-
-FROM deps AS build
 COPY . .
 RUN npm run build
 
-FROM nginx:alpine AS production
-COPY --from=build /app/dist /usr/share/nginx/html
-EXPOSE 80
-CMD ["nginx", "-g", "daemon off;"]
+FROM node:22-alpine AS production
+WORKDIR /app
+COPY server/package.json server/package-lock.json* ./
+RUN npm install
+COPY server/ .
+COPY --from=frontend-build /app/dist ../dist
+EXPOSE 8080
+ENV PORT=8080
+CMD ["npm", "start"]

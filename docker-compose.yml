@@ -2,6 +2,7 @@ services:
   echos:
     build:
       context: .
+      dockerfile: Dockerfile.dev
       target: dev
     ports:
       - "5173:5173"
